@@ -7,7 +7,7 @@ import Database from "better-sqlite3";
 import { resolve } from "node:path";
 
 // Connect to the shared SQLite database used by the Express backend
-const dbPath = resolve(process.cwd(), "..", "data", "reviews.db");
+const dbPath = process.env.DATABASE_URL || resolve(process.cwd(), "..", "data", "reviews.db");
 const sqlite = new Database(dbPath);
 sqlite.pragma("journal_mode = WAL");
 const db = drizzle(sqlite);
@@ -26,5 +26,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ],
     session: {
         strategy: "jwt",
+    },
+    callbacks: {
+        jwt({ token, user }) {
+            if (user?.id) token.id = user.id;
+            return token;
+        },
+        session({ session, token }) {
+            if (session.user) {
+                const resolvedId = (typeof token.id === "string" && token.id) || token.sub;
+                if (resolvedId) session.user.id = resolvedId;
+            }
+            return session;
+        },
     },
 });

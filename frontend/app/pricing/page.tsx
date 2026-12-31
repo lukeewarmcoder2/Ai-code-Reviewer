@@ -1,3 +1,5 @@
+import UpgradeButton from "@/components/pricing/UpgradeButton";
+
 export default function PricingPage() {
     return (
         <main className="min-h-screen bg-gray-950 text-white">
@@ -26,14 +28,12 @@ export default function PricingPage() {
                         <h2 className="text-xl font-semibold text-indigo-400">PRO</h2>
                         <p className="mt-2 text-3xl font-bold">$9<span className="text-lg font-normal text-gray-400">/mo</span></p>
                         <ul className="mt-6 space-y-3 text-sm text-gray-300 text-left">
-                            <li>✓ 1,000 reviews / day</li>
+                            <li>✓ 400 reviews / day</li>
                             <li>✓ 5,000 lines max per review</li>
                             <li>✓ Priority Claude AI analysis</li>
                             <li>✓ Review history saved</li>
                         </ul>
-                        <button className="mt-8 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold hover:bg-indigo-700 transition">
-                            Upgrade to PRO
-                        </button>
+                        <UpgradeButton />
                     </div>
                 </div>
             </div>

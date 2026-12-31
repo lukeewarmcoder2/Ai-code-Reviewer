@@ -36,6 +36,7 @@ export default function Home() {
                     >
                         ⚡ Upgrade to PRO
                     </button>
+                    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API auth route requires full navigation */}
                     <a
                         href="/api/auth/signin" // NextAuth default sign-in page
                         className="rounded-lg border border-gray-700 bg-gray-800 px-4 py-2 text-sm font-semibold hover:bg-gray-700 transition"

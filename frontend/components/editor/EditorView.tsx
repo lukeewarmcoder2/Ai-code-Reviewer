@@ -20,20 +20,18 @@ interface EditorViewProps {
 export default function EditorView({ onResult, onError }: EditorViewProps) {
     const [code, setCode] = useState("// Paste your code here\n");
     const [language, setLanguage] = useState("javascript");
+    const [level, setLevel] = useState<"beginner" | "advanced">("beginner");
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = useCallback(async () => {
         if (!code.trim()) return;
         setLoading(true);
         try {
-            const res = await fetch(
-                process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000/api/review",
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ code, language }),
-                }
-            );
+            const res = await fetch("/api/review", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ code, language, level }),
+            });
             const json = await res.json();
             if (!res.ok) {
                 onError(json?.error?.message ?? `Error ${res.status}`);
@@ -45,7 +43,7 @@ export default function EditorView({ onResult, onError }: EditorViewProps) {
         } finally {
             setLoading(false);
         }
-    }, [code, language, onResult, onError]);
+    }, [code, language, level, onResult, onError]);
 
     return (
         <div className="flex flex-col gap-4">
@@ -54,6 +52,7 @@ export default function EditorView({ onResult, onError }: EditorViewProps) {
                 <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
+                    aria-label="Programming language"
                     className="rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-200 outline-none focus:ring-2 focus:ring-blue-500"
                 >
                     {LANGUAGES.map((l) => (
@@ -61,6 +60,16 @@ export default function EditorView({ onResult, onError }: EditorViewProps) {
                             {l.label}
                         </option>
                     ))}
+                </select>
+
+                <select
+                    value={level}
+                    onChange={(e) => setLevel(e.target.value as "beginner" | "advanced")}
+                    aria-label="Explanation level"
+                    className="rounded-lg border border-gray-700 bg-gray-800 px-3 py-2 text-sm text-gray-200 outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                    <option value="beginner">Beginner</option>
+                    <option value="advanced">Advanced</option>
                 </select>
 
                 <button
