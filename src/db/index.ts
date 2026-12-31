@@ -32,16 +32,34 @@ export function createDatabase(dbPath?: string) {
 // ─── Singleton ───────────────────────────────────────────────────────────────
 
 let _db: ReturnType<typeof createDatabase> | null = null;
+let _sqlite: Database.Database | null = null;
 
 export function getDb() {
     if (!_db) {
-        _db = createDatabase();
+        const path = process.env.DATABASE_URL || DEFAULT_DB_PATH;
+        if (path !== ":memory:") {
+            mkdirSync(resolve(path, ".."), { recursive: true });
+        }
+        const sqlite = new Database(path);
+        sqlite.pragma("journal_mode = WAL");
+        sqlite.pragma("busy_timeout = 5000");
+        sqlite.pragma("foreign_keys = ON");
+        _sqlite = sqlite;
+        _db = drizzle(sqlite, { schema });
     }
     return _db;
 }
 
-export function resetDb() {
+export function closeDb() {
+    if (_sqlite) {
+        _sqlite.close();
+        _sqlite = null;
+    }
     _db = null;
+}
+
+export function resetDb() {
+    closeDb();
 }
 
 export type AppDatabase = ReturnType<typeof createDatabase>;

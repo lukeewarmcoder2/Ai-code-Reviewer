@@ -54,7 +54,7 @@ async function sendRequest(
         return {
             name,
             status: res.status,
-            code: json?.error?.code ?? json?.success ? "SUCCESS" : "UNKNOWN",
+            code: json?.error?.code ?? (json?.success ? "SUCCESS" : "UNKNOWN"),
             durationMs,
             headers: Object.fromEntries(res.headers.entries()),
         };

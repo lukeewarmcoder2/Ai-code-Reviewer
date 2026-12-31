@@ -1,15 +1,20 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import "dotenv/config";
 
-// ─── Resolve paths ───────────────────────────────────────────────────────────
+// ─── Resolve paths (works from both src/ and compiled dist/src/) ─────────────
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const SKILLS_PATH = resolve(__dirname, "..", "..", "docs", "skills.md");
+const SKILLS_CANDIDATES = [
+    resolve(__dirname, "..", "..", "docs", "skills.md"),
+    resolve(__dirname, "..", "..", "..", "docs", "skills.md"),
+    resolve(process.cwd(), "docs", "skills.md"),
+];
+const SKILLS_PATH = SKILLS_CANDIDATES.find((p) => existsSync(p)) ?? SKILLS_CANDIDATES[0];
 
 // ─── Load system prompt once at module init ──────────────────────────────────
 
@@ -25,10 +30,11 @@ try {
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
-const MODEL = "claude-opus-4-20250514" as const;
-const FALLBACK_MODEL = "claude-3-haiku-20240307" as const;
+const MODEL = process.env.ANTHROPIC_MODEL?.trim() || "claude-opus-4-20250514";
+const FALLBACK_MODEL = process.env.ANTHROPIC_FALLBACK_MODEL?.trim() || "claude-3-haiku-20240307";
 const MAX_TOKENS = 16_384;
 const TEMPERATURE = 0;
+const REQUEST_TIMEOUT_MS = 60_000;
 
 // ─── Response size limits (token amplification guard) ────────────────────────
 
@@ -111,7 +117,7 @@ function getClient(): Anthropic {
                 "ANTHROPIC_API_KEY is missing or empty. Set it in your .env file."
             );
         }
-        client = new Anthropic({ apiKey });
+        client = new Anthropic({ apiKey, timeout: REQUEST_TIMEOUT_MS, maxRetries: 1 });
     }
     return client;
 }
@@ -132,18 +138,20 @@ function extractTextContent(
 }
 
 function extractJSON(raw: string): string {
-    // Strip markdown fences if Claude accidentally wraps output
-    const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (fenced) return fenced[1].trim();
+    const trimmed = raw.trim();
 
-    // Try to find a top-level JSON object
-    const start = raw.indexOf("{");
-    const end = raw.lastIndexOf("}");
+    // Strip only an anchored outer markdown fence so embedded ``` inside improvedCode are preserved
+    const outerFenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+    if (outerFenced) return outerFenced[1].trim();
+
+    // Try to find the outermost JSON object (handles prefix/suffix text)
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
     if (start !== -1 && end !== -1 && end > start) {
-        return raw.slice(start, end + 1);
+        return trimmed.slice(start, end + 1);
     }
 
-    return raw;
+    return trimmed;
 }
 
 function parseAndValidate(raw: string): AIReviewResult {
@@ -256,6 +264,7 @@ export async function reviewCode(
     // ── First attempt ──────────────────────────────────────────────────────────
 
     let response: Anthropic.Messages.Message;
+    let activeModel: string = MODEL;
     try {
         response = await anthropic.messages.create({
             model: MODEL,
@@ -266,6 +275,7 @@ export async function reviewCode(
         });
     } catch (err) {
         try {
+            activeModel = FALLBACK_MODEL;
             response = await anthropic.messages.create({
                 model: FALLBACK_MODEL,
                 max_tokens: MAX_TOKENS,
@@ -322,7 +332,7 @@ export async function reviewCode(
         let retryResponse: Anthropic.Messages.Message;
         try {
             retryResponse = await anthropic.messages.create({
-                model: MODEL,
+                model: activeModel,
                 max_tokens: MAX_TOKENS,
                 temperature: TEMPERATURE,
                 system: effectivePrompt,
@@ -360,7 +370,9 @@ export async function reviewCode(
 const isMainModule =
     typeof process !== "undefined" &&
     process.argv[1] &&
-    (process.argv[1].endsWith("claude.ts") ||
+    (process.argv[1].endsWith("claude.service.ts") ||
+        process.argv[1].endsWith("claude.service.js") ||
+        process.argv[1].endsWith("claude.ts") ||
         process.argv[1].endsWith("claude.js"));
 
 if (isMainModule) {
