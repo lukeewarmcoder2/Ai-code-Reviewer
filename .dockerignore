@@ -1,0 +1,12 @@
+node_modules
+dist
+data
+frontend
+.git
+.github
+.env
+.env.*
+!.env.example
+coverage
+*.log
+*.tsbuildinfo

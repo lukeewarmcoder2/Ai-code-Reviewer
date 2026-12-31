@@ -8,12 +8,12 @@ An intelligent, full-stack code reviewing platform built for students and develo
 *   **Dual Mode Engine**: AI adapts its explanations for *Beginners* vs. *Advanced* developers.
 *   **Monaco Code Editor**: Sleek, VS Code-like editing experience built into the browser.
 *   **Results Dashboard**: Animated, tabbed interface to easily navigate the AI's feedback.
-*   **Smart Monetization (Stripe)**: Free users get 5 reviews/day (capped at 300 lines of code max). Pro users get unlimited requests and full optimization rewrites.
+*   **Smart Monetization (Stripe)**: Free users get 5 reviews/day (capped at 300 lines of code max). Pro users get 400 reviews/day (up to 5,000 lines) and full optimization rewrites.
 *   **Robust Backend**: Express API heavily tested with 141 automated test cases covering rate-limiting, database schemas, Claude fallbacks, and Stripe webhook edge cases.
 
 ## 🛠️ Tech Stack
 
-*   **Frontend**: Next.js 14, React, Tailwind CSS, Framer Motion, Monaco Editor.
+*   **Frontend**: Next.js 16, React 19, Tailwind CSS v4, Framer Motion, Monaco Editor.
 *   **Backend**: Node.js, Express, Better-SQLite3, Drizzle ORM, Zod.
 *   **Testing**: Vitest, Supertest.
 *   **Auth & Payments**: NextAuth.js (Auth.js v5), Stripe Checkout & Webhooks.
