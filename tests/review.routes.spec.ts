@@ -21,6 +21,12 @@ vi.mock("../src/middleware/rateLimit.middleware.js", () => ({
 
 vi.mock("../src/middleware/auth.middleware.js", () => ({
     requireApiKey: (_req: unknown, _res: unknown, next: () => void) => next(),
+    requireAdminKey: (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
+vi.mock("../src/db/persistence.js", () => ({
+    getCachedReview: vi.fn(() => null),
+    recordReview: vi.fn(() => ({ ok: true })),
 }));
 
 // Set API key for the AI engine
@@ -276,23 +282,29 @@ describe("AI error handling", () => {
 
 describe("No raw leakage", () => {
     it("response body never contains 'raw' field on AI error", async () => {
-        mockCreate.mockRejectedValueOnce(new Error("timeout"));
+        mockCreate
+            .mockRejectedValueOnce(new Error("timeout"))
+            .mockRejectedValueOnce(new Error("timeout"));
 
         const res = await request(app)
             .post("/api/review")
             .send({ code: "const x = 1;" });
 
+        expect(res.status).toBe(502);
         const body = JSON.stringify(res.body);
         expect(body).not.toContain('"raw"');
     });
 
     it("response body never contains system prompt content", async () => {
-        mockCreate.mockRejectedValueOnce(new Error("timeout"));
+        mockCreate
+            .mockRejectedValueOnce(new Error("timeout"))
+            .mockRejectedValueOnce(new Error("timeout"));
 
         const res = await request(app)
             .post("/api/review")
             .send({ code: "const x = 1;" });
 
+        expect(res.status).toBe(502);
         const body = JSON.stringify(res.body);
         expect(body).not.toContain("Senior Software Engineer");
         expect(body).not.toContain("STRICT PROHIBITIONS");

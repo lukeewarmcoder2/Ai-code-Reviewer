@@ -192,6 +192,20 @@ describe("JSON extraction", () => {
         expect(result.bugs[0]).toContain("変数名");
         expect(result.improvedCode).toContain("🚀");
     });
+
+    it("preserves embedded triple backticks inside improvedCode when outer-fenced", async () => {
+        const fencedWithInnerBackticks = {
+            ...VALID_RESULT,
+            improvedCode: "const doc = \"```js\\nconsole.log(1);\\n```\";",
+        };
+        const wrapped = "```json\n" + JSON.stringify(fencedWithInnerBackticks) + "\n```";
+        mockCreate.mockResolvedValueOnce(makeResponse(wrapped));
+
+        const result = await reviewCode(SAMPLE_CODE);
+
+        expect(result.improvedCode).toContain("```js");
+        expect(mockCreate).toHaveBeenCalledTimes(1);
+    });
 });
 
 // ═════════════════════════════════════════════════════════════════════════════

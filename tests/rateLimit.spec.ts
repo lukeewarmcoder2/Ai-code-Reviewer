@@ -107,6 +107,18 @@ describe("RateLimiter", () => {
         expect(limiter.check("user1").allowed).toBe(true);
         expect(limiter.check("user2").allowed).toBe(true);
     });
+
+    it("prune removes expired keys while retaining active keys", async () => {
+        const fastLimiter = new RateLimiter({ windowMs: 100, maxRequests: 2 });
+
+        fastLimiter.check("stale-user");
+        await new Promise((resolve) => setTimeout(resolve, 130));
+        fastLimiter.check("active-user");
+
+        const removed = fastLimiter.prune();
+        expect(removed).toBe(1);
+        expect(fastLimiter.size).toBe(1);
+    });
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -127,11 +139,11 @@ describe("plan-based rate limiting", () => {
         expect(limiter.check("free-key", 5).allowed).toBe(false);
     });
 
-    it("PRO plan caps at 100 requests", () => {
-        for (let i = 0; i < 100; i++) {
-            expect(limiter.check("pro-key", 100).allowed).toBe(true);
+    it("PRO plan caps at 400 requests", () => {
+        for (let i = 0; i < 400; i++) {
+            expect(limiter.check("pro-key", 400).allowed).toBe(true);
         }
-        expect(limiter.check("pro-key", 100).allowed).toBe(false);
+        expect(limiter.check("pro-key", 400).allowed).toBe(false);
     });
 
     it("maxOverride overrides instance default", () => {
@@ -149,14 +161,14 @@ describe("plan-based rate limiting", () => {
         expect(limiter.check("free-key", 5).allowed).toBe(false);
 
         // Pro key on same limiter is still fine
-        const proResult = limiter.check("pro-key", 100);
+        const proResult = limiter.check("pro-key", 400);
         expect(proResult.allowed).toBe(true);
-        expect(proResult.remaining).toBe(99);
+        expect(proResult.remaining).toBe(399);
     });
 
     it("remaining reflects override limit", () => {
-        const r1 = limiter.check("pro-key", 100);
-        expect(r1.remaining).toBe(99);
+        const r1 = limiter.check("pro-key", 400);
+        expect(r1.remaining).toBe(399);
 
         const r2 = limiter.check("free-key", 5);
         expect(r2.remaining).toBe(4);

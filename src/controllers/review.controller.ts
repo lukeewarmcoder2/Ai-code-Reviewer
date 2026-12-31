@@ -3,8 +3,9 @@ import { ReviewRequestSchema } from "../middleware/validate.middleware.js";
 import { defaultLimiter } from "../middleware/rateLimit.middleware.js";
 import { reviewCode, AIReviewError } from "../services/claude.service.js";
 import { logReviewCost, logReviewError, logRateLimit } from "../utils/logger.js";
-import { recordReview } from "../db/persistence.js";
+import { getCachedReview, recordReview } from "../db/persistence.js";
 import { PLAN_LIMITS, type PlanName } from "../config/plans.js";
+import { LINE_LIMIT_FREE, LINE_LIMIT_PRO } from "../utils/constants.js";
 
 // ─── Client-facing error messages (never expose internals) ──────────────────
 
@@ -76,10 +77,27 @@ export async function handleReviewRequest(
     const parsed = ReviewRequestSchema.safeParse(input);
 
     if (!parsed.success) {
-        return failure(400, "INVALID_INPUT", "Invalid request payload.", baseHeaders);
+        const issues = parsed.error.issues
+            .map((i) => `${i.path.join(".")}: ${i.message}`)
+            .join("; ");
+        return failure(400, "INVALID_INPUT", issues, baseHeaders);
     }
 
-    const { code, language } = parsed.data;
+    const { code, language, level } = parsed.data;
+
+    // ── 1.5. Plan-based line limits ──────────────────────────────────────────
+
+    const maxLines = apiKeyPlan === "PRO" ? LINE_LIMIT_PRO : LINE_LIMIT_FREE;
+    const lineCount = code.split("\n").length;
+
+    if (lineCount > maxLines) {
+        return failure(
+            400,
+            "CODE_TOO_LONG",
+            `Code exceeds the ${maxLines}-line limit for your ${apiKeyPlan} plan. You sent ${lineCount} lines.`,
+            baseHeaders
+        );
+    }
 
     // ── 2. Rate limit check ──────────────────────────────────────────────────
 
@@ -111,10 +129,24 @@ export async function handleReviewRequest(
         );
     }
 
+    // ── 2.5. Cache check ─────────────────────────────────────────────────────
+
+    const cachedResult = getCachedReview(code, language, level);
+    if (cachedResult) {
+        logReviewCost({
+            inputTokens: 0,
+            outputTokens: 0,
+            clientIp: rateKey,
+            durationMs: Math.round(performance.now() - startTime),
+        });
+
+        return success(cachedResult, { ...rateLimitHeaders, "X-Cache": "HIT" });
+    }
+
     // ── 3. AI engine call ────────────────────────────────────────────────────
 
     try {
-        const result = await reviewCode(code, language);
+        const result = await reviewCode(code, language, level);
         const durationMs = Math.round(performance.now() - startTime);
         const inputTokens = Math.ceil(code.length / 4);
         const outputTokens = Math.ceil(JSON.stringify(result).length / 4);
@@ -132,6 +164,7 @@ export async function handleReviewRequest(
             clientIp: rateKey,
             code,
             language,
+            level,
             status: "success",
             result,
             inputTokens,
@@ -172,6 +205,7 @@ export async function handleReviewRequest(
                 clientIp: rateKey,
                 code,
                 language,
+                level,
                 status: "error",
                 errorCode: err.code,
                 durationMs,
@@ -197,6 +231,7 @@ export async function handleReviewRequest(
             clientIp: rateKey,
             code,
             language,
+            level,
             status: "error",
             errorCode: "UNEXPECTED",
             durationMs,

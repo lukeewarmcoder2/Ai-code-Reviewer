@@ -68,6 +68,7 @@ vi.mock("../src/middleware/rateLimit.middleware.js", () => ({
 
 vi.mock("../src/middleware/auth.middleware.js", () => ({
     requireApiKey: (_req: unknown, _res: unknown, next: () => void) => next(),
+    requireAdminKey: (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
 vi.mock("../src/db/index.js", async (importOriginal) => {

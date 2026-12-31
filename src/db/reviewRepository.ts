@@ -29,7 +29,9 @@ export interface UsageRecord {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 export function hashCode(code: string, language?: string, level?: string): string {
-    return createHash("sha256").update(`${code}|${language ?? ""}|${level ?? ""}`).digest("hex");
+    return createHash("sha256")
+        .update(JSON.stringify([code, language ?? "", level ?? ""]))
+        .digest("hex");
 }
 
 // ─── Repository ──────────────────────────────────────────────────────────────
