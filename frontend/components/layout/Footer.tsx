@@ -13,7 +13,7 @@ export default function Footer() {
                         Pricing
                     </Link>
                     <a
-                        href="https://github.com/lukeewarmcoder/Ai-code-Reviewer"
+                        href="https://github.com/lukeewarmcoder2/Ai-code-Reviewer"
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-indigo-400 transition hover:text-indigo-300"
